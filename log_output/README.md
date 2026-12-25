@@ -15,8 +15,15 @@ If ping-pong can't be reached it shows "unavailable".
     docker build -t yashprakashsharma/log-output-reader:2.1 reader
 
 ## Deploy
+    kubectl create namespace exercises
+    or
+    kubectl apply -f ../namespaces/exercises.yaml
+    kubectl config set-context --current --namespace=exercises
     kubectl apply -f ../ping_pong/manifests/
+    kubectl apply -f ../persistentvolume/
     kubectl apply -f manifests/
 
 ## Use
+    curl localhost:8081/pingpong
+    curl localhost:8081/pingpong
     curl localhost:8081/

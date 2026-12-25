@@ -13,6 +13,7 @@ spec:
     metadata:
       labels:
         app: todoapp
+        namespace: project
     spec:
       volumes:
       - name: shared-data

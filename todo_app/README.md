@@ -20,6 +20,11 @@ next request fetches a new one. Cached files survive container crashes.
 - IMAGE_MAX_AGE: seconds before the image expires (default 600)
 - ENABLE_SHUTDOWN: if "true", GET /shutdown stops the process (for testing only)
 
+## Namespace
+Runs in the `project` namespace. Create it first:
+
+    kubectl apply -f ../namespaces/project.yaml
+
 ## Deploy
 # To create your custom image for application
     docker build -t YOUR_DOCKERHUB_USER/todo-app:2.2 .

@@ -17,7 +17,20 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: yashprakashsharma/ping-pong:2.1
+          image: yashprakashsharma/ping-pong:2.7
           env:
           - name: PORT
             value: "3000"
+          - name: DB_HOST
+            value: postgres-svc
+          - name: DB_PORT
+            value: "5432"
+          - name: DB_NAME
+            value: pingpong
+          - name: DB_USER
+            value: pingpong
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: postgres-secret
+                key: POSTGRES_PASSWORD

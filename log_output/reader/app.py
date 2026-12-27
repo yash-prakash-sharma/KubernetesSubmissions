@@ -5,6 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(os.environ.get("PORT", 3000))
 LOG_FILE = os.environ.get("LOG_FILE", "/shared/log.txt")
 PING_PONG_URL = os.environ.get("PING_PONG_URL", "http://ping-pong-svc:1234/pings")
+INFO_FILE = os.environ.get("INFO_FILE", "/config/information.txt")
+MESSAGE = os.environ.get("MESSAGE", "not found")
 
 
 def last_line(path):
@@ -15,6 +17,12 @@ def last_line(path):
     except FileNotFoundError:
         return None
 
+def read_info():
+    try:
+        with open(INFO_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return "(file not found)"
 
 def get_pongs():
     try:
@@ -36,7 +44,12 @@ class Handler(BaseHTTPRequestHandler):
             status, body = 503, b"No log line yet, try again in a few seconds\n"
         else:
             status = 200
-            body = f"{line}.\nPing / Pongs: {get_pongs()}\n".encode()
+            body = (
+                f"file content: {read_info()}\n"
+                f"env variable: MESSAGE={MESSAGE}\n"
+                f"{line}.\n"
+                f"Ping / Pongs: {get_pongs()}\n"
+            ).encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()

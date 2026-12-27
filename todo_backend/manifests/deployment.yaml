@@ -17,10 +17,17 @@ spec:
     spec:
       containers:
       - name: todo-backend
-        image: yashprakashsharma/todo-backend:2.6
+        image: yashprakashsharma/todo-backend:2.8
         envFrom:
-            - configMapRef:
-                name: todo-config
+          - configMapRef:
+              name: todo-config
+          - configMapRef:
+              name: todo-backend-config
         env:
-        - name: PORT
-          value: "3000"
+          - name: PORT
+            value: "3000"
+          - name: DB_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: postgres-secret
+                key: POSTGRES_PASSWORD

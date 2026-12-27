@@ -40,6 +40,9 @@ Runs in the `project` namespace. Create it first:
     docker build -t YOUR_DOCKERHUB_USER/todo-app:2.6 .
     docker push YOUR_DOCKERHUB_USER/todo-app:2.6
 
+Create secret for postgres password for todo_backend
+    kubectl create secret generic postgres-secret -n project --from-literal=POSTGRES_PASSWORD='pick-a-password'
+
 Requires the persistent volume to be set up first.
 
     kubectl apply -f ../persistentvolume/

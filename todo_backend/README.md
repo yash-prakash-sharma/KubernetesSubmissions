@@ -8,8 +8,8 @@ The port is set with the PORT environment variable (default 3000).
 Data is lost when the pod restarts, and the deployment must stay at one replica.
 
 ## Build the image (optional)
-    docker build -t yashprakashsharma/todo-backend:2.2 .
-    docker push yashprakashsharma/todo-backend:2.2
+    docker build -t yashprakashsharma/todo-backend:2.6 .
+    docker push yashprakashsharma/todo-backend:2.6
 
 ## Deploy
     kubectl apply -f manifests/

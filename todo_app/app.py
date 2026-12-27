@@ -1,14 +1,25 @@
 import json
 import os
+import sys
 import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("PORT", 3000))
-IMAGE_DIR = os.environ.get("IMAGE_DIR", "/data/image")
-IMAGE_URL = os.environ.get("IMAGE_URL", "https://picsum.photos/1200")
-MAX_AGE = int(os.environ.get("IMAGE_MAX_AGE", 600))  # seconds
+
+def require(name):
+    value = os.environ.get(name)
+    if not value:
+        sys.exit(f"Missing required environment variable: {name}")
+    return value
+
+
+PORT = int(require("PORT"))
+IMAGE_DIR = require("IMAGE_DIR")
+IMAGE_URL = require("IMAGE_URL")
+MAX_AGE = int(require("IMAGE_MAX_AGE"))
+MAX_TODO_LENGTH = int(require("MAX_TODO_LENGTH"))
+TODOS_URL = require("TODOS_URL")
 ENABLE_SHUTDOWN = os.environ.get("ENABLE_SHUTDOWN", "false").lower() == "true"
 
 IMAGE_FILE = os.path.join(IMAGE_DIR, "image.jpg")
@@ -17,7 +28,7 @@ META_FILE = os.path.join(IMAGE_DIR, "meta.json")
 lock = threading.Lock()
 os.makedirs(IMAGE_DIR, exist_ok=True)
 
-HTML = """<!DOCTYPE html>
+HTML_TEMPLATE = """<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8">
@@ -38,16 +49,19 @@ HTML = """<!DOCTYPE html>
     <p>The picture changes every 10 minutes.</p>
 
     <form id="todo-form">
-      <input type="text" id="todo" maxlength="140" placeholder="What needs to be done?" autocomplete="off">
+      <input type="text" id="todo" maxlength="__MAX_LENGTH__" placeholder="What needs to be done?" autocomplete="off">
       <button type="submit">Send</button>
     </form>
-    <div id="count">0 / 140</div>
+    <div id="count">0 / __MAX_LENGTH__</div>
     <div id="error"></div>
 
     <h2>Todos</h2>
     <ul id="todos"></ul>
 
     <script>
+      const MAX_LENGTH = __MAX_LENGTH__;
+      const TODOS_URL = __TODOS_URL__;
+
       const form = document.getElementById("todo-form");
       const input = document.getElementById("todo");
       const count = document.getElementById("count");
@@ -56,7 +70,7 @@ HTML = """<!DOCTYPE html>
 
       async function loadTodos() {
         try {
-          const res = await fetch("/todos");
+          const res = await fetch(TODOS_URL);
           if (!res.ok) throw new Error("status " + res.status);
           const todos = await res.json();
           list.replaceChildren(...todos.map((t) => {
@@ -70,7 +84,7 @@ HTML = """<!DOCTYPE html>
       }
 
       input.addEventListener("input", () => {
-        count.textContent = input.value.length + " / 140";
+        count.textContent = input.value.length + " / " + MAX_LENGTH;
       });
 
       form.addEventListener("submit", async (e) => {
@@ -79,14 +93,14 @@ HTML = """<!DOCTYPE html>
         if (!text) return;
         error.textContent = "";
         try {
-          const res = await fetch("/todos", {
+          const res = await fetch(TODOS_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ todo: text }),
           });
           if (!res.ok) throw new Error("status " + res.status);
           input.value = "";
-          count.textContent = "0 / 140";
+          count.textContent = "0 / " + MAX_LENGTH;
           await loadTodos();
         } catch (e) {
           error.textContent = "Could not add the todo";
@@ -97,7 +111,13 @@ HTML = """<!DOCTYPE html>
     </script>
   </body>
 </html>
-""".encode("utf-8")
+"""
+
+HTML = (
+    HTML_TEMPLATE
+    .replace("__MAX_LENGTH__", str(MAX_TODO_LENGTH))
+    .replace("__TODOS_URL__", json.dumps(TODOS_URL))
+).encode("utf-8")
 
 
 def read_meta():

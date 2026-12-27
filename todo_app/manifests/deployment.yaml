@@ -21,14 +21,15 @@ spec:
           claimName: shared-claim
       containers:
       - name: todoapp
-        image: yashprakashsharma/todo-app:2.2
+        image: yashprakashsharma/todo-app:2.6
+        envFrom:
+            - configMapRef:
+                name: todo-config
         env:
         - name: PORT
           value: "3000"
         - name: IMAGE_DIR
           value: /data/image
-        - name: IMAGE_MAX_AGE
-          value: "600"
         - name: ENABLE_SHUTDOWN
           value: "true"
         volumeMounts:

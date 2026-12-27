@@ -1,12 +1,20 @@
 import json
 import os
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("PORT", 3000))
-MAX_LEN = 140
 
-todos = ["Learn JavaScript", "Learn React", "Build a project"]
+def require(name):
+    value = os.environ.get(name)
+    if not value:
+        sys.exit(f"Missing required environment variable: {name}")
+    return value
+
+
+PORT = int(require("PORT"))
+MAX_TODO_LENGTH = int(require("MAX_TODO_LENGTH"))
+todos = [t.strip() for t in os.environ.get("INITIAL_TODOS", "").splitlines() if t.strip()]
 lock = threading.Lock()
 
 
@@ -40,8 +48,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "body must be JSON like {\"todo\": \"text\"}"})
             return
         todo = todo.strip()
-        if not todo or len(todo) > MAX_LEN:
-            self.send_json(400, {"error": f"todo must be 1-{MAX_LEN} characters"})
+        if not todo or len(todo) > MAX_TODO_LENGTH:
+            self.send_json(400, {"error": f"todo must be 1-{MAX_TODO_LENGTH} characters"})
             return
         with lock:
             todos.append(todo)

@@ -17,7 +17,10 @@ spec:
     spec:
       containers:
       - name: todo-backend
-        image: yashprakashsharma/todo-backend:2.2
+        image: yashprakashsharma/todo-backend:2.6
+        envFrom:
+            - configMapRef:
+                name: todo-config
         env:
         - name: PORT
           value: "3000"

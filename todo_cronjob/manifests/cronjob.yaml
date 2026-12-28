@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: todo-wikipedia-cron
+  namespace: project
+spec:
+  schedule: "15 * * * *" # run at 15 minutes past every hour
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          containers:
+          - name: todo-cronjob
+            image: yashprakashsharma/todo-cronjob:2.9
+            imagePullPolicy: IfNotPresent
+            envFrom:
+                - configMapRef:
+                    name: todo-cronjob-config
+            env:
+                - name: MAX_TODO_LENGTH
+                  valueFrom:
+                    configMapKeyRef:
+                      name: todo-config
+                      key: MAX_TODO_LENGTH
+          restartPolicy: OnFailure

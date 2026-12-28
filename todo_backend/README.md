@@ -29,3 +29,18 @@ On first start the table is created and seeded with INITIAL_TODOS.
 
 ## Inspect the database
     kubectl exec -it postgres-stset-0 -n project -- psql -U todos -d todos
+
+## Logging
+Logs go to stdout, so they can be collected by Loki and read in Grafana.
+- every request is logged (client, method, path, status)
+- every todo is logged: `todo_accepted` or `todo_rejected` with the reason
+  (`too_long`, `empty`, `invalid_body`), its length and its text
+- todos over MAX_TODO_LENGTH (140) are rejected with HTTP 400
+- logged todo text is cut at LOG_TEXT_LIMIT characters (ConfigMap `todo-backend-config`)
+
+Test:
+
+    curl -i -X POST -H "Content-Type: application/json" \
+      -d "{\"todo\":\"$(printf 'a%.0s' {1..141})\"}" localhost:8081/todos
+
+Grafana (Explore, Loki datasource): `{namespace="project"} |= "todo_rejected"`

@@ -1,10 +1,18 @@
 import json
+import logging
 import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import psycopg
+
+logging.basicConfig(
+    stream=sys.stdout,
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+log = logging.getLogger("todo-backend")
 
 
 def require(name):
@@ -16,6 +24,7 @@ def require(name):
 
 PORT = int(require("PORT"))
 MAX_TODO_LENGTH = int(require("MAX_TODO_LENGTH"))
+LOG_TEXT_LIMIT = int(require("LOG_TEXT_LIMIT"))
 INITIAL_TODOS = [t.strip() for t in os.environ.get("INITIAL_TODOS", "").splitlines() if t.strip()]
 DB = {
     "host": require("DB_HOST"),
@@ -24,6 +33,12 @@ DB = {
     "user": require("DB_USER"),
     "password": require("DB_PASSWORD"),
 }
+
+
+def preview(text):
+    """Quoted and escaped, and cut to LOG_TEXT_LIMIT characters."""
+    shown = json.dumps(text[:LOG_TEXT_LIMIT], ensure_ascii=False)
+    return shown + "..." if len(text) > LOG_TEXT_LIMIT else shown
 
 
 def connect():
@@ -42,10 +57,10 @@ def init_db():
                 if count == 0:
                     for todo in INITIAL_TODOS:
                         conn.execute("INSERT INTO todos (todo) VALUES (%s)", (todo,))
-            print("Database ready", flush=True)
+            log.info("Database ready")
             return
         except psycopg.OperationalError as e:
-            print(f"Database not ready, retrying: {e}", flush=True)
+            log.warning("Database not ready, retrying: %s", e)
             time.sleep(3)
 
 
@@ -60,6 +75,10 @@ def add_todo(todo):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        # logs every request, e.g.: request client=10.42.0.9 "POST /todos HTTP/1.1" 400 -
+        log.info("request client=%s %s", self.address_string(), fmt % args)
+
     def send_json(self, status, payload):
         body = json.dumps(payload).encode()
         self.send_response(status)
@@ -75,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.send_json(200, list_todos())
         except psycopg.Error as e:
-            print(f"Database error: {e}", flush=True)
+            log.error("todos_list_failed reason=database error=%s", e)
             self.send_json(503, {"error": "database unavailable"})
 
     def do_POST(self):
@@ -89,23 +108,34 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(todo, str):
                 raise ValueError("todo must be a string")
         except (ValueError, KeyError, TypeError):
+            log.warning("todo_rejected reason=invalid_body")
             self.send_json(400, {"error": "body must be JSON like {\"todo\": \"text\"}"})
             return
+
         todo = todo.strip()
-        if not todo or len(todo) > MAX_TODO_LENGTH:
-            self.send_json(400, {"error": f"todo must be 1-{MAX_TODO_LENGTH} characters"})
+        if not todo:
+            log.warning("todo_rejected reason=empty")
+            self.send_json(400, {"error": "todo must not be empty"})
             return
+        if len(todo) > MAX_TODO_LENGTH:
+            log.warning(
+                "todo_rejected reason=too_long length=%d max=%d todo=%s",
+                len(todo), MAX_TODO_LENGTH, preview(todo),
+            )
+            self.send_json(400, {"error": f"todo must be at most {MAX_TODO_LENGTH} characters"})
+            return
+
         try:
             add_todo(todo)
         except psycopg.Error as e:
-            print(f"Database error: {e}", flush=True)
+            log.error("todo_failed reason=database error=%s", e)
             self.send_json(503, {"error": "database unavailable"})
             return
-        print(f"Added todo: {todo}", flush=True)
+        log.info("todo_accepted length=%d todo=%s", len(todo), preview(todo))
         self.send_json(201, {"todo": todo})
 
 
 if __name__ == "__main__":
     init_db()
-    print(f"Server started in port {PORT}", flush=True)
+    log.info("Server started in port %d", PORT)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
